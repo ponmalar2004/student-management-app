@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Management System</title>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f4f6f9;
+  margin: 0;
+  padding: 20px;
+}
+
+.container {
+  max-width: 1000px;
+  margin: auto;
+  background: white;
+  padding: 20px;
+  border-radius: 10px;
+  box-shadow: 0 0 10px rgba(0,0,0,0.1);
+}
+
+h1 {
+  text-align: center;
+  color: #333;
+}
+
+form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+input, select, button {
+  padding: 10px;
+  font-size: 14px;
+}
+
+button {
+  background: #007bff;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #0056b3;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th, td {
+  padding: 10px;
+  border: 1px solid #ddd;
+  text-align: center;
+}
+
+th {
+  background: #007bff;
+  color: white;
+}
+
+.error {
+  color: red;
+  font-size: 13px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+<h1>🎓 Student Management System</h1>
+
+<div class="error" id="errorMsg"></div>
+
+<form id="studentForm">
+<input type="hidden" id="studentId">
+
+<input type="text" id="name" placeholder="Name" required>
+<input type="email" id="email" placeholder="Email" required>
+<input type="text" id="phone" placeholder="Phone" required>
+
+<select id="department" required>
+<option value="">Select Department</option>
+<option>CSE</option>
+<option>ECE</option>
+<option>EEE</option>
+<option>MECH</option>
+<option>IT</option>
+</select>
+
+<select id="year" required>
+<option value="">Select Year</option>
+<option>1</option>
+<option>2</option>
+<option>3</option>
+<option>4</option>
+</select>
+
+<button type="submit">Save Student</button>
+</form>
+
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Email</th>
+<th>Phone</th>
+<th>Dept</th>
+<th>Year</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody id="studentTable"></tbody>
+</table>
+</div>
+
+<script>
+// ✅ YOUR LIVE API
+const API_URL = "https://script.google.com/macros/s/AKfycbwU_dIiqDFaOs8Xh39CsUHXOAk-oz7RSgF5irklk685TBTZ5bmKwFwLVcIorWvWs1fd/exec";
+
+let editId = null;
+
+// 🚀 Load data on start
+window.onload = loadStudents;
+
+async function loadStudents() {
+  try {
+    const res = await fetch(API_URL);
+    const data = await res.json();
+
+    const table = document.getElementById("studentTable");
+    table.innerHTML = "";
+
+    if (data.length <= 1) return;
+
+    for (let i = 1; i < data.length; i++) {
+      const row = data[i];
+
+      table.innerHTML += `
+        <tr>
+          <td>${row[1]}</td>
+          <td>${row[2]}</td>
+          <td>${row[3]}</td>
+          <td>${row[4]}</td>
+          <td>${row[5]}</td>
+          <td>
+            <button onclick="editStudent('${row[0]}','${row[1]}','${row[2]}','${row[3]}','${row[4]}','${row[5]}')">Edit</button>
+            <button onclick="deleteStudent('${row[0]}')">Delete</button>
+          </td>
+        </tr>
+      `;
+    }
+  } catch (err) {
+    showError("⚠️ Failed to load data");
+  }
+}
+
+// ✅ Form submit
+document.getElementById("studentForm").addEventListener("submit", async function(e) {
+  e.preventDefault();
+
+  const name = document.getElementById("name").value.trim();
+  const email = document.getElementById("email").value.trim();
+  const phone = document.getElementById("phone").value.trim();
+  const department = document.getElementById("department").value;
+  const year = document.getElementById("year").value;
+
+  if (!validateForm(name, email, phone, department, year)) return;
+
+  const payload = {
+    action: editId ? "update" : "create",
+    id: editId,
+    name, email, phone, department, year
+  };
+
+  try {
+    await fetch(API_URL, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+
+    document.getElementById("studentForm").reset();
+    editId = null;
+    loadStudents();
+  } catch {
+    showError("⚠️ Failed to save data");
+  }
+});
+
+// ✏️ Edit
+function editStudent(id, name, email, phone, department, year) {
+  editId = id;
+  document.getElementById("name").value = name;
+  document.getElementById("email").value = email;
+  document.getElementById("phone").value = phone;
+  document.getElementById("department").value = department;
+  document.getElementById("year").value = year;
+}
+
+// 🗑 Delete
+async function deleteStudent(id) {
+  if (!confirm("Delete this record?")) return;
+
+  try {
+    await fetch(API_URL, {
+      method: "POST",
+      body: JSON.stringify({ action: "delete", id })
+    });
+    loadStudents();
+  } catch {
+    showError("⚠️ Delete failed");
+  }
+}
+
+// ✅ Validation
+function validateForm(name, email, phone, department, year) {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  if (!name || !email || !phone || !department || !year) {
+    showError("All fields are required");
+    return false;
+  }
+
+  if (!emailRegex.test(email)) {
+    showError("Invalid email format");
+    return false;
+  }
+
+  if (phone.length < 10) {
+    showError("Phone must be at least 10 digits");
+    return false;
+  }
+
+  showError("");
+  return true;
+}
+
+// ⚠️ Error display
+function showError(msg) {
+  document.getElementById("errorMsg").innerText = msg;
+}
+</script>
+</body>
+</html>
